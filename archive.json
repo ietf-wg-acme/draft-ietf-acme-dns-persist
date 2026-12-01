@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-11-26T05:57:33.313700+00:00",
+  "timestamp": "2026-12-01T13:02:49.697477+00:00",
   "repo": "ietf-wg-acme/draft-ietf-acme-dns-persist",
   "labels": [
     {
@@ -7515,7 +7515,7 @@
       "labels": [],
       "body": "Relax historical account-key retention and prior-key acceptance from a mandatory lifetime `MUST` to an optional `MAY` governed by CA policy.\n\n### What changed\n\n- **Verification & retention (\u00a74.1, \u00a74.2):** Current-key acceptance and live `valid` account-status checks remain mandatory (`MUST`). Retaining prior account-key thumbprints (e.g., for audit) and accepting them for `dns-persist-01` validation are now independently optional (`MAY`), with no required minimum count or retention window.\n- **Documentation & caching (\u00a74.2):** CAs `SHOULD` document their prior-key retention and acceptance policy so subscribers can plan rollover. Cached matches `MUST NOT` be accepted after a key ceases to be eligible under CA policy or bypass live account-status checks.\n- **Zero-downtime rollover (\u00a74.1, \u00a74.5, \u00a79.2.1):** Allows a client to pre-publish a record computed with a newly generated replacement key ahead of a planned `keyChange` (authenticating the \u00a74.5 pre-publication POST-as-GET check with the account's current key), or migrate via a new ACME account, when a CA retains no prior keys. Explicitly preserves RFC 8555 \u00a77.3.5 (pending orders and authorization transactions are not invalidated on `keyChange`).\n- **Resource controls & security/privacy (\u00a79.2, \u00a79.12, \u00a710, \u00a712.3, \u00a712.4):** Updates compromise, revocation, privacy (noting audit-retained thumbprints still allow CA-side correlation), and DoS/resource-control guidance (recommending bounds on prior-key storage and verification work rather than mandating `keyChange` rate limits).\n\n### Verification\n\n- `make lint`, `make` (`kramdown-rfc`, `xml2rfc` TXT/HTML), and `make check` (`idnits`) pass cleanly.\n",
       "createdAt": "2026-11-20T22:59:13Z",
-      "updatedAt": "2026-11-25T22:26:43Z",
+      "updatedAt": "2026-12-01T00:03:01Z",
       "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "baseRefName": "main",
       "baseRefOid": "272951c37d5ccf77206b779a132b5f291f58e01c",
@@ -7528,26 +7528,6 @@
       "mergeCommit": null,
       "comments": [],
       "reviews": [
-        {
-          "id": "PRR_kwDOO4VY2c8AAAABaEb8Vg",
-          "commit": {
-            "abbreviatedOid": "4d2c10a"
-          },
-          "author": "slghtr-says",
-          "authorAssociation": "COLLABORATOR",
-          "state": "COMMENTED",
-          "body": "",
-          "createdAt": "2026-11-24T17:47:02Z",
-          "updatedAt": "2026-11-24T17:47:02Z",
-          "comments": [
-            {
-              "originalPosition": 84,
-              "body": "```suggestion\nThese rules govern subsequent `dns-persist-01` verification. To comply with {{!RFC8555}}, Section 7.3.5, a CA MUST continue to treat the key that was current when an order or authorization transaction became pending as eligible for `dns-persist-01` validation until that transaction reaches a final state. A subsequent validation attempt still applies all other requirements in {{verification-procedure}}.\n```\n\nNit: For clarity",
-              "createdAt": "2026-11-24T17:47:02Z",
-              "updatedAt": "2026-11-24T17:47:02Z"
-            }
-          ]
-        },
         {
           "id": "PRR_kwDOO4VY2c8AAAABaY1-Qg",
           "commit": {
@@ -7567,6 +7547,39 @@
               "updatedAt": "2026-11-25T22:26:43Z"
             }
           ]
+        },
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbPGjMQ",
+          "commit": {
+            "abbreviatedOid": "4d2c10a"
+          },
+          "author": "slghtr-says",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-01T00:01:55Z",
+          "updatedAt": "2026-12-01T00:01:55Z",
+          "comments": [
+            {
+              "originalPosition": 84,
+              "body": "Agree. Ok with dropping this. ",
+              "createdAt": "2026-12-01T00:01:55Z",
+              "updatedAt": "2026-12-01T00:01:55Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbPHcDA",
+          "commit": {
+            "abbreviatedOid": "4d2c10a"
+          },
+          "author": "slghtr-says",
+          "authorAssociation": "COLLABORATOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-01T00:03:01Z",
+          "updatedAt": "2026-12-01T00:03:01Z",
+          "comments": []
         }
       ]
     },
@@ -7630,13 +7643,13 @@
       "labels": [],
       "body": "Replace the `accounturi` parameter and `accountHashPrefix` URI wrapper with `accountdigest=<hash-alg>/<base64url-digest>`.\n\n### What changed\n\n- **Record format & comparison (\u00a71, \u00a74.1, \u00a74.2):** Renames the mandatory TXT parameter from `accounturi` to `accountdigest` with value `<hash-alg>/<base64url-digest>` (for example, `accountdigest=sha-256/5SQm7n6tPh2-PlLbCKGnViTXX5z19SCN4cPGQHSk-kw`). Preserves the exact digest preimage `H(length_of_domain || domain_name || key || account_URL)`, `sha-256` MTI and RFC 6920 algorithm agility, all 43-character test-vector digests, and the `dns-persist-01` challenge identifier. Requires exact, case-sensitive ASCII equality with no URI parsing or normalization, and leaves CAA `accounturi` (RFC 8657) unchanged.\n- **Remove `accountHashPrefix` (\u00a74.1, \u00a74.5, \u00a711.3, \u00a712.1):** Removes `accountHashPrefix` from ACME directory `meta`, the IANA Directory Metadata Fields table (leaving `issuerDomainNames`), client/publisher prefix character checks, prefix migration rules (retaining the mandatory `account-URL` migration period), and directory/delegation examples.\n- **Discontinued algorithm errors (\u00a74.1, \u00a712.3.1, Table 6):** Allows a CA to return either `malformed` or `unauthorized` for a discontinued `<hash-alg>` token, consistent with other DNS TXT syntax errors.\n- **Implementation Status, Security & Examples (\u00a77.3, \u00a78, \u00a79.2, \u00a79.7, \u00a710, \u00a713):** Updates section titles, figures, examples (\u2264 72 columns in rendered text), and Implementation Status non-interoperability notes for `-00`/`-01` (including GTS) and `-02`/`-03`.\n\n### Verification\n\n- `make lint`, `make` (`kramdown-rfc`, `xml2rfc` TXT/HTML), and `make check` (`idnits`) pass cleanly.\n",
       "createdAt": "2026-11-23T22:34:11Z",
-      "updatedAt": "2026-11-25T22:32:45Z",
+      "updatedAt": "2026-11-30T01:42:18Z",
       "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "baseRefName": "main",
       "baseRefOid": "272951c37d5ccf77206b779a132b5f291f58e01c",
       "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "headRefName": "accountdigest",
-      "headRefOid": "94a2526c82174ff60c851ad0053d3abdfd608efa",
+      "headRefOid": "83b1c9c5d78be0a7e53e5659a0bb9252974818e3",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -7683,6 +7696,27 @@
           "body": "@sheurich no objections. Keeping the same label and making a record with both the accounturi and accountdigest unsatisfiable makes the domain owners intent clear without adding more complexity to the client. \n\nThanks y'all! ",
           "createdAt": "2026-11-25T22:32:45Z",
           "updatedAt": "2026-11-25T22:32:45Z"
+        },
+        {
+          "author": "sheurich",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Done in 83b1c9c. A record containing `accounturi` is now rejected, and migration uses separate records.",
+          "createdAt": "2026-11-29T19:30:51Z",
+          "updatedAt": "2026-11-29T19:30:51Z"
+        },
+        {
+          "author": "orangepizza",
+          "authorAssociation": "NONE",
+          "body": "Would it better to define something like dns-persist-external for someone who want to use external accounturi that given out of band with acme client? , CA can include human readable URI inside of challenge object so what it really expects to satisfy that challenge.\r\nnot sure this external challenge name needs DNS prefix, as it could used for whatever challenges CA accept that client doesn't need to do anything.",
+          "createdAt": "2026-11-29T22:28:25Z",
+          "updatedAt": "2026-11-29T22:28:25Z"
+        },
+        {
+          "author": "birgelee",
+          "authorAssociation": "COLLABORATOR",
+          "body": "@orangepizza I think having someone put in an ACME account hash out of band is perfectly fine and is to be expected. I don't think there should be a different naming convention for that, people can manually upload the accountdigest record.\r\n\r\nI do acknowledge the existence of the ACME-via-non-ACME approach to validation where a customer performs some type of enterprise DCV with a CA using a non-ACME method (say CA/B F DNS persist). The customer then associates their ACME account with an the enterprise subscriber account at the CA that already performed validation. At this point the CA may treat the interactions of that ACME account as requests from that enterprise subscriber and may choose to either re-verify the records associated with the enterprise account or (if a validation was completed within the validation reuse window) approve the ACME order without DCV.\r\n\r\nI personally think this is all good to go with the CA/B F rules and does somewhat achieve what you are talking about with an external account being validated for issuance over the ACME protocol. That said, I would like to leave language/labels relating to how to do this out of the draft. I know ACME has EAB but I think bringing that into the validation method just complicates the draft.",
+          "createdAt": "2026-11-30T01:42:18Z",
+          "updatedAt": "2026-11-30T01:42:18Z"
         }
       ],
       "reviews": [
