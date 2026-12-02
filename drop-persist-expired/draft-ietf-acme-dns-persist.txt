@@ -5,10 +5,10 @@
 Automated Certificate Management Environment                  S. Heurich
 Internet-Draft                                                    Fastly
 Intended status: Standards Track                            H. Birge-Lee
-Expires: 28 May 2027                               Crosslayer Labs, Inc.
+Expires: 5 June 2027                               Crosslayer Labs, Inc.
                                                             M. Slaughter
                                                    Amazon Trust Services
-                                                        24 November 2026
+                                                         2 December 2026
 
 
    Automated Certificate Management Environment (ACME) Challenge for
@@ -58,7 +58,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 28 May 2027.
+   This Internet-Draft will expire on 5 June 2027.
 
 Copyright Notice
 
@@ -568,15 +568,15 @@ Table of Contents
            ACME key authorization ([RFC8555], Section 8.1), so a client
            can reuse that component without decoding it.  When
            provisioning a _validation-persist record, the client MUST
-           use the account's current key.  A CA MUST accept a hashed URI
-           generated with the current key associated with the account.
-           A CA MUST also accept a hashed URI generated with a prior key
-           previously associated with the account that is known to the
-           CA per the key retention obligation in Section 4.2, subject
-           to the deactivation and retention rules stated there.  This
-           allows a record provisioned before a key rotation to continue
-           to validate.  The rationale for these requirements is given
-           in Section 9.2.3.
+           use the account's current key (or a newly generated
+           replacement key that the client controls ahead of a planned
+           keyChange).  Subject to all other validation requirements, a
+           CA MUST accept a hashed URI generated with the account's
+           current key.  A CA MAY also accept a hashed URI generated
+           with a prior key previously associated with that account,
+           according to its policy as specified in Section 4.2.
+           Acceptance across account-key rollover is not guaranteed.
+           The security implications are described in Section 9.2.3.
 
        4.  account_URL is the ACME account URL ([RFC8555], Section 7.3).
            A URI is US-ASCII per [RFC3986], so it is encoded as those
@@ -711,58 +711,62 @@ Table of Contents
 
    To verify a hashed URI accounturi value, the CA uses the requesting
    account's URL and the domain being validated (R).  The CA computes
-   the expected hashed URI as defined in Section 4.1 over each ACME
-   public key it retains for that account (see below).  For each such
-   key, it computes the value twice: once using R as domain_name and
-   once using the domain-omitted opt-out form (domain_name set to *).
-   The CA treats the record as satisfying the requirement if its
-   accounturi value equals any of these computed hashed URIs under
-   Simple String Comparison ([RFC3986], Section 6.2.1).  Retaining an
-   account's prior key thumbprints allows records provisioned before a
-   key rotation to continue validating.
+   candidate hashed URIs as defined in Section 4.1 using the account's
+   current key and any prior keys that are eligible for dns-persist-01
+   acceptance under its current policy.  For each eligible key, the
+   candidate hashed URIs use R and the domain-omitted opt-out form (*)
+   as domain_name.  The record satisfies the account-binding requirement
+   if its accounturi value equals a candidate hashed URI under Simple
+   String Comparison ([RFC3986], Section 6.2.1).  Satisfaction of this
+   requirement does not replace any other validation requirement.
 
-   To recompute these hashed URIs, a CA has a data-retention obligation:
-   it MUST retain an association between each ACME account and the
-   SHA-256 JWK Thumbprints of all public keys that account has used
-   since the CA began accepting key-bound dns-persist-01 records.  These
-   keys are the key bound to the account when the CA began accepting
-   key-bound dns-persist-01 records (or when the account was created, if
-   later) and every key bound to the account afterward (for example, by
-   key rollover; [RFC8555], Section 7.3.5); the CA need not reconstruct
-   keys retired before that time.  The following rules govern this
-   retained data and the acceptance of the keys behind it, listed in
-   order of precedence with earlier rules overriding later ones:
+   A CA MAY retain an association between an ACME account and the
+   SHA-256 JWK Thumbprints of public keys previously associated with
+   that account.  A CA MAY accept records computed with those prior keys
+   according to its policy.  A prior key is eligible only if its
+   association with the requesting account is known to the CA from
+   authenticated account state and the CA's current policy permits its
+   use for dns-persist-01 verification.  This specification requires
+   neither historical thumbprint retention nor prior-key acceptance, and
+   imposes no minimum number of prior keys or minimum retention or
+   acceptance period.  A CA can retain and accept no prior keys, impose
+   limits based on their number or age, or retain and accept them for
+   the lifetime of the account.  Retaining a thumbprint for audit or
+   another purpose does not itself make that key eligible for validation
+   or require the CA to search it during validation.
 
-   1.  *Deactivation overrides retention.* A CA MUST NOT accept a hashed
-       URI computed from a key of an ACME account whose status is not
-       valid (deactivated or revoked; [RFC8555], Section 7.1.2),
-       regardless of any retention rule below.  Deactivating an account
-       ([RFC8555], Section 7.3.6) stops all of that account's
-       _validation-persist records from validating immediately, which is
-       the intended behavior for a suspected key or account compromise.
-       The CA MUST evaluate account status from live account state at
-       each validation attempt; an account proof or status observed at
-       record publication time MUST NOT substitute for live validation-
-       time account evaluation.  Once an account is deactivated, the CA
-       MAY prune all retained key thumbprints for that account.
+   CAs SHOULD document their prior-key retention and acceptance
+   policies, including applicable count or duration limits.  Without
+   this information, clients and DNS publishers cannot reliably plan
+   record republication around key rollover, and validation can fail
+   unexpectedly.
 
-   2.  *Witnessed key retention.* Subject to rule 1, a CA MUST retain
-       the SHA-256 JWK Thumbprint of every public key an account has
-       used, bounded only by the lifetime of the account, so that a
-       record computed under any of those keys continues to validate
-       across routine key rotations.
+   A CA MUST NOT accept a hashed URI for an ACME account whose status is
+   not valid (deactivated or revoked; [RFC8555], Section 7.1.2),
+   regardless of the key used to compute the value or the CA's prior-key
+   policy.  The CA MUST evaluate account status from live account state
+   at each validation attempt; an account proof or status observed at
+   record publication time MUST NOT substitute for live validation-time
+   account evaluation.  Deactivating an account therefore stops its
+   records from satisfying subsequent dns-persist-01 validation
+   attempts.  Once an account is deactivated, the CA MAY prune all
+   retained key thumbprints for that account.
 
-   A CA MAY cache computed or accepted hashed URIs; such caching MUST
-   NOT change any acceptance outcome.
+   A CA MAY cache computed or accepted hashed URIs.  Such caching MUST
+   NOT change any acceptance outcome: a cached match MUST NOT be
+   accepted after its associated key ceases to be eligible under the
+   CA's current policy, and MUST NOT replace the live account-status
+   check or any other validation requirement.
 
    The CA MUST evaluate persistUntil, policy, issuer-domain-name, and
    any unrecognized parameters from fresh DNS data retrieved during each
    validation attempt.  No previously observed or cached value of these
    fields overrides the values read during the current validation.
 
-   When recomputing expected hashed URIs over retained keys, the CA MUST
-   evaluate the account's current key first, and SHOULD evaluate
-   remaining retained keys in reverse chronological order of their use.
+   When recomputing candidate hashed URIs, the CA MUST evaluate the
+   account's current key first.  Evaluating eligible prior keys in
+   reverse chronological order of their use can reduce the work needed
+   to match a recently provisioned record.
 
 4.3.  Multiple Issuer Support
 
@@ -907,16 +911,17 @@ Table of Contents
       Section 4.1.  A client knows its own ACME account URL (as returned
       in the Location header of the account creation response,
       [RFC8555], Section 7.3), the FQDN it is provisioning, and its
-      current account key.  It can therefore compute and publish the
-      hashed URI itself from the CA's accountHashPrefix without a per-
-      provisioning request to the CA.  A client that wishes to reuse a
-      single record across multiple domains MAY instead use the domain-
-      omitted opt-out form (domain_name set to *, see Section 4.1).  The
-      client can publish the resulting value at each Validation Domain
-      Name or publish it once and alias each Validation Domain Name to
-      it with a CNAME record; a value computed over a specific
-      domain_name cannot be shared this way, because it validates only
-      for that R (Section 12.2).
+      current account key (or a newly generated replacement key that it
+      controls ahead of a planned keyChange).  It can therefore compute
+      and publish the hashed URI itself from the CA's accountHashPrefix
+      without a per-provisioning request to the CA.  A client that
+      wishes to reuse a single record across multiple domains MAY
+      instead use the domain-omitted opt-out form (domain_name set to *,
+      see Section 4.1).  The client can publish the resulting value at
+      each Validation Domain Name or publish it once and alias each
+      Validation Domain Name to it with a CNAME record; a value computed
+      over a specific domain_name cannot be shared this way, because it
+      validates only for that R (Section 12.2).
 
    *  *issuer-domain-name*: A CA offering the dns-persist-01 challenge
       type advertises its Issuer Domain Names in the issuerDomainNames
@@ -927,46 +932,53 @@ Table of Contents
 
    The client obtains the accountHashPrefix from the CA's directory over
    HTTPS ([RFC8555], Sections 6.1 and 7.1.1), so that the record is
-   placed under the intended CA's infrastructure.  Because the hashed
-   URI cryptographically binds the account key (see Section 9.2.3), a
-   record computed with the client's genuine account key cannot be made
-   to validate for a different account, provided the accountHashPrefix
-   passes the character checks in Section 4.1, item 3.  This key binding
-   lets a domain owner safely pre-provision without the challenge-
-   response exchange.
+   placed under the intended CA's infrastructure.  The client constructs
+   the hashed URI using the accountHashPrefix, its account URL, and its
+   current key (or replacement key ahead of a planned keyChange), as
+   specified in Section 4.1.  Because the hashed URI cryptographically
+   binds the account key (see Section 9.2.3), a record computed with the
+   client's genuine account key cannot be made to validate for a
+   different account, provided the accountHashPrefix passes the
+   character checks in Section 4.1, item 3.  This key binding allows a
+   record to be provisioned without an order or challenge-response
+   exchange.  The account check below verifies control of the account
+   URL before delegated publication.
 
    Computing the hashed URI requires no private-key operation.  A party
    that computes or publishes a record on the domain owner's behalf
-   needs the following values: the account URL, the account key's public
-   JWK Thumbprint, the domain_name input (R or *), the CA's
-   accountHashPrefix, the hash-algorithm identifier, and the selected
-   Issuer Domain Name, together with the policy and persistUntil
-   parameters the domain owner chooses.  The account holder can share
-   all of these values with another party.  A domain owner MAY therefore
-   delegate computation and publication of a _validation-persist record
-   to a party that does not operate the ACME client and holds no ACME
-   credentials, such as a DNS operator.  In this arrangement, the ACME
-   client itself needs no DNS credentials.
+   needs the following values: the account URL, the public JWK
+   Thumbprint of the key used in the digest, the domain_name input (R or
+   *), the CA's accountHashPrefix, the hash-algorithm identifier, and
+   the selected Issuer Domain Name, together with the policy and
+   persistUntil parameters the domain owner chooses.  The account holder
+   can share all of these values with another party.  A domain owner MAY
+   therefore delegate computation and publication of a _validation-
+   persist record to a party that does not operate the ACME client and
+   holds no ACME credentials, such as a DNS operator.  In this
+   arrangement, the ACME client itself needs no DNS credentials.
 
    Before delegating the computation or publication of a _validation-
    persist record, the account holder MUST verify the account URL by
-   sending an authenticated POST request to the exact account URL used
-   in the digest.  Per [RFC8555], Section 6.3, the payload of the JWS
-   MUST be the empty octet string "".  The client MUST follow no
-   redirects and MUST verify that the returned account object has a
-   status of valid ([RFC8555], Section 7.1.2).  A JWS payload of "{}"
-   MUST be rejected as non-conforming for this check.  The account
-   holder MAY reuse a successful proof for an unchanged (account URL,
-   account key) pair to satisfy later pre-publication checks.
+   sending a POST-as-GET request authenticated with the account's
+   current key to the exact account URL used in the digest.  Per
+   [RFC8555], Section 6.3, the payload of the JWS MUST be the empty
+   octet string "".  The client MUST follow no redirects and MUST verify
+   that the returned account object has a status of valid ([RFC8555],
+   Section 7.1.2).  The client MUST NOT treat an account-update request
+   (such as one with a JWS payload of "{}") as satisfying this check.
+   The account holder MAY reuse a successful proof for an unchanged
+   (account URL, current account key) pair to satisfy later pre-
+   publication checks, including when delegating a replacement-key
+   record ahead of a planned keyChange.
 
-   This proof authenticates that the requesting key controls the exact
-   account URL used in the digest.  It detects URL or key
-   misconfiguration before an unverified account URL is disclosed to a
-   third party or an unusable record is published in DNS.  Cross-account
-   substitution resistance itself is enforced by the key-bound digest in
-   Section 9.2.3.  The proof does not authenticate the account to the
-   domain name being validated; the domain owner establishes that by
-   publishing the record in their DNS zone.
+   This proof authenticates that the account's current key controls the
+   exact account URL used in the digest.  It detects account-URL or
+   current-key misconfiguration before an unverified account URL is
+   disclosed to a third party or an unusable record is published in DNS.
+   Cross-account substitution resistance itself is enforced by the key-
+   bound digest in Section 9.2.3.  The proof does not authenticate the
+   account to the domain name being validated; the domain owner
+   establishes that by publishing the record in their DNS zone.
 
    The domain owner and the delegated party MUST use an authenticated
    channel to transmit the values listed above outside the ACME channel.
@@ -1030,17 +1042,19 @@ Table of Contents
    account, including a deactivated or revoked one.  If a CA must change
    its accountHashPrefix or account-URL structure, it MUST provide a
    migration period during which hashed URIs under both the old and new
-   forms are accepted for validation.  Similarly, while a name remains
-   advertised in the directory issuerDomainNames array (Section 3.2),
-   the CA MUST continue to include that name in the issuerDomainNames
-   array of every dns-persist-01 challenge object it issues.  If the CA
-   removes a name from the directory, it SHOULD provide a migration
-   period during which every dns-persist-01 challenge object's array
-   still includes the name; without a migration period, records pre-
-   provisioned using that name fail validation as soon as it leaves
-   challenge objects.  During any migration period, the retained name
-   still counts toward the 10-entry maximum in Section 3.1 and, if the
-   CA advertises caaIdentities, still appears there (Section 3.2).
+   forms are accepted for validation, subject to all other validation
+   requirements, including the prior-key policy in Section 4.2.
+   Similarly, while a name remains advertised in the directory
+   issuerDomainNames array (Section 3.2), the CA MUST continue to
+   include that name in the issuerDomainNames array of every dns-
+   persist-01 challenge object it issues.  If the CA removes a name from
+   the directory, it SHOULD provide a migration period during which
+   every dns-persist-01 challenge object's array still includes the
+   name; without a migration period, records pre-provisioned using that
+   name fail validation as soon as it leaves challenge objects.  During
+   any migration period, the retained name still counts toward the
+   10-entry maximum in Section 3.1 and, if the CA advertises
+   caaIdentities, still appears there (Section 3.2).
 
 4.6.  Combining Persistent DNS Validation with Certificate-Key
       Attestation
@@ -1611,14 +1625,15 @@ Table of Contents
    current private key, which authenticates requests to the CA.  An
    attacker who compromises that key can authenticate as the account and
    use qualifying persistent records without further DNS access,
-   including dormant records computed with retained prior key
-   thumbprints (see Section 4.2).  The attacker does not need the
-   corresponding old private keys.  Still-valid authorizations can also
-   support issuance within their existing scope and expiration.
-   Issuance remains subject to the CA's authorization and policy checks;
-   account-key compromise does not guarantee immediate issuance.  The
-   persistence of the records makes secure account-key management
-   important throughout their effective lifetime.
+   including dormant records computed with prior keys that remain
+   eligible under the CA's current policy (see Section 4.2).  The
+   attacker does not need the corresponding old private keys.  Still-
+   valid authorizations can also support issuance within their existing
+   scope and expiration.  Issuance remains subject to the CA's
+   authorization and policy checks; account-key compromise does not
+   guarantee immediate issuance.  The persistence of the records makes
+   secure account-key management important throughout their effective
+   lifetime.
 
    CAs SHOULD protect accounts with measures including:
 
@@ -1642,12 +1657,31 @@ Table of Contents
    [RFC8555], Section 7.3.5, the ACME account URL remains unchanged.
    Recomputing the hashed URI with the new account key produces a
    different value because key is an input to the hash.  Published
-   records remain unchanged until republication.  Existing records
-   remain valid under the retention rules in Section 4.2.  Clients
-   SHOULD republish _validation-persist records with the hashed URI
-   recomputed under the account's new key promptly after a rotation.
-   Republication keeps records in step with current credentials, which
-   simplifies auditing.
+   records remain unchanged until republication.  Whether a record
+   computed with the former key can satisfy a later validation attempt
+   depends on the CA's prior-key acceptance policy (Section 4.2).  Such
+   a record can cease to qualify immediately after rollover, even if its
+   persistUntil timestamp has not passed.
+
+   Clients SHOULD republish _validation-persist records with the hashed
+   URI recomputed under the new current key promptly after a successful
+   rollover.  Without republication, subsequent validation can fail when
+   the CA no longer accepts the prior key.  If the CA accepts no prior
+   keys, even prompt republication can leave a validation gap while the
+   new DNS data becomes available.  Clients can plan republication with
+   the DNS publisher before rollover using the CA's documented policy;
+   this specification does not guarantee an overlap period.  On a CA
+   that accepts no prior keys, a subscriber can avoid a validation gap
+   either by pre-publishing a record computed with a replacement key
+   ahead of keyChange (removing the record or destroying the unused key
+   if the rollover is aborted) or by migrating to a new ACME account.
+
+   These rules govern subsequent dns-persist-01 verification and do not
+   invalidate existing authorizations or orders merely because the
+   account key changes.  As specified in [RFC8555], Section 7.3.5, the
+   server MUST NOT invalidate pending orders or authorization
+   transactions based on a change of account key.  A subsequent
+   validation attempt still applies the requirements in Section 4.2.
 
 9.2.2.  Account URI Privacy
 
@@ -1765,30 +1799,28 @@ Table of Contents
    forward direction is intentionally one-to-many: one account yields a
    different value per domain, which is the privacy property above.
 
-   *Acceptance of prior keys.* A CA accepts digests generated with an
-   account's prior keys so that records provisioned before a rotation
-   survive without republication ([RFC8555], Section 7.3.5), subject to
-   the deactivation and retention rules in Section 4.2.  This acceptance
-   aligns with [RFC8555], Section 7.3.5, which establishes that changing
-   an account key should not have collateral impact on existing
-   authorizations.  Such a record was committed to the account's URL
-   when it was provisioned, so even if the key in the record is one that
-   was later rotated out, the domain owner's intent to authorize that
-   account is preserved.  Retaining historical public key thumbprints
-   does not allow a rotated-out key alone to authenticate subsequent
-   requests under [RFC8555], Section 7.3.5.  Registering a fresh account
-   with that key yields a different account URL and therefore a
-   different hashed URI.  However, a requester authenticating with the
-   original account's current key can use a qualifying record computed
-   with any retained prior thumbprint, including a dormant record that
-   was never previously validated, without possessing the corresponding
-   old private key.  This continuity also applies after compromise of
-   the current account key.  A key rollover alone does not establish
-   whether control of the account remains with the intended holder;
-   lifetime retention preserves record usability rather than providing
-   takeover containment.  Account deactivation overrides prior-key
-   acceptance, while DNS record removal and persistUntil have the timing
-   and reuse effects described in Section 9.12 and Section 9.10.
+   *Acceptance of prior keys.* Optional acceptance of records computed
+   with prior account keys can preserve validation continuity across key
+   rollover, subject to the CA's current policy and the live account-
+   status requirements in Section 4.2.  The record remains bound to the
+   account URL used when it was provisioned.  Retaining a historical
+   public key thumbprint does not allow a retired private key to
+   authenticate subsequent ACME requests.  Registering a new account
+   with that key produces a different account URL and therefore a
+   different hashed URI.
+
+   A requester authenticating with the original account's current key
+   can use an otherwise qualifying record computed with an eligible
+   prior key, including a dormant record that was never previously
+   validated, without possessing the corresponding old private key.
+   This also applies to an attacker who compromises the current account
+   key.  Retiring prior keys from dns-persist-01 acceptance limits which
+   historical records qualify, but does not by itself contain an account
+   compromise: other qualifying records and still-valid authorizations
+   can remain usable.  Account deactivation overrides acceptance of both
+   current-key and prior-key records.  DNS record removal and
+   persistUntil have the timing and reuse effects described in
+   Section 9.12 and Section 9.10.
 
    *Limits of the privacy protection.* This construction is a best-
    effort obfuscation, not a cryptographically strong privacy mechanism.
@@ -2028,7 +2060,7 @@ Table of Contents
        in Section 4.2, a CA MUST NOT accept a hashed URI computed from
        any key of a deactivated account; new validations fail without
        waiting for DNS caches to expire, and deactivation overrides
-       witnessed key retention.
+       current-key and prior-key acceptance.
 
        If an attacker who compromised the account key has already
        performed a key rollover ([RFC8555], Sections 7.3.5 and 11.1),
@@ -2056,7 +2088,8 @@ Table of Contents
      | record       | expiry; domain-owner action, no CA involvement |
      +--------------+------------------------------------------------+
      | Deactivate   | New validations fail immediately; overrides    |
-     | ACME account | key retention (see Section 4.2)                |
+     | ACME account | current-key and prior-key acceptance (see      |
+     |              | Section 4.2)                                   |
      +--------------+------------------------------------------------+
 
       Table 2: Effects of DNS Record Removal and Account Deactivation
@@ -2132,14 +2165,15 @@ Table of Contents
 
    Information held by the CA:  The CA learns which domains and
       addresses have authorized each account when it validates them, as
-      with other ACME challenges.  Because the CA holds each account's
-      URL and key thumbprints, it can also match any published record
-      under its accountHashPrefix to an account, including a pre-
-      provisioned record for which no order was placed.  It can repeat
-      that check at any time without a new action by the account holder.
-      The CA retains account-key thumbprints for the account's lifetime
-      under Section 4.2; exposure of those associations can weaken the
-      correlation mitigation described in Section 9.2.3.
+      with other ACME challenges.  It knows each account's URL and
+      current key and can retain prior key thumbprints under its policy
+      (Section 4.2).  These values let it test published records for an
+      account match, including pre-provisioned records for which no
+      order was placed, without a new action by the account holder.
+      Thumbprints retained for audit or another purpose can still
+      support this correlation even when the keys are no longer eligible
+      for validation.  Exposure of the stored associations can weaken
+      the correlation mitigation described in Section 9.2.3.
 
    Information returned in errors:  Optional human-readable detail
       messages indicating persistUntil expiration are restricted in
@@ -2335,10 +2369,10 @@ Table of Contents
          DNSSEC validation failures SHOULD instead use the dns error
          type defined in [RFC8555], Section 6.7);
 
-      -  the accounturi hashed URI in the DNS TXT record does not, when
-         recomputed by the CA over the requesting account's retained
-         keys (see Section 4.2), match any value the CA accepts for that
-         account;
+      -  the accounturi hashed URI in the DNS TXT record does not match
+         a candidate hashed URI computed for the requesting account's
+         current key or an eligible prior key (Section 4.2), including a
+         record computed with a prior key the CA no longer accepts;
 
       -  the persistUntil timestamp has expired;
 
@@ -2355,14 +2389,14 @@ Table of Contents
       incorrectResponse error indicating that persistUntil has expired
       if at least one retrieved record has valid syntax, uses an
       accepted hash algorithm, matches one of the challenge's
-      issuerDomainNames, matches the live requesting account
-      (Section 4.2), satisfies any applicable policy=wildcard
-      requirement, and fails solely because its persistUntil timestamp
-      has passed.  A CA MUST NOT include a detail message indicating
-      persistUntil expiration unless such a record is present, and any
-      such detail MUST refer only to records meeting those conditions.
-      This rule keeps expiration details from disclosing the state of
-      another account's or CA's records.
+      issuerDomainNames, matches the live requesting account's current
+      key or an eligible prior key (Section 4.2), satisfies any
+      applicable policy=wildcard requirement, and fails solely because
+      its persistUntil timestamp has passed.  A CA MUST NOT include a
+      detail message indicating persistUntil expiration unless such a
+      record is present, and any such detail MUST refer only to records
+      meeting those conditions.  This rule keeps expiration details from
+      disclosing the state of another account's or CA's records.
 
    *  CAs SHOULD return an unauthorized error (as defined in [RFC8555])
       when a request is declined under item 4 or 7 of Section 6.2, or is
@@ -2418,18 +2452,21 @@ Table of Contents
    +------------------------+----------+-----------------+------------+
    |Record matches syntax,  |DNS       |incorrectResponse|Fall back to|
    |hash algorithm, issuer, |Validation|(invalid),       |pending     |
-   |live requesting account,|          |optionally with a|challenge   |
-   |and scope but fails     |          |detail message   |            |
-   |solely due to expired   |          |indicating       |            |
-   |persistUntil (no other  |          |expiration       |            |
-   |record validates)       |          |                 |            |
+   |live requesting account |          |optionally with a|challenge   |
+   |(current or eligible    |          |detail message   |            |
+   |prior key), and scope   |          |indicating       |            |
+   |but fails solely due to |          |expiration       |            |
+   |expired persistUntil (no|          |                 |            |
+   |other record validates) |          |                 |            |
    +------------------------+----------+-----------------+------------+
    |Completed lookup finds  |DNS       |incorrectResponse|Fall back to|
    |no qualifying TXT       |Validation|(invalid)        |pending     |
    |record, issuer-domain-  |          |                 |challenge   |
    |name mismatch,          |          |                 |            |
    |accounturi digest       |          |                 |            |
-   |mismatch, or missing    |          |                 |            |
+   |mismatch under the      |          |                 |            |
+   |current prior-key       |          |                 |            |
+   |policy, or missing      |          |                 |            |
    |required policy=wildcard|          |                 |            |
    +------------------------+----------+-----------------+------------+
    |DNS query, timeout, or  |DNS       |dns (invalid)    |Fall back to|
@@ -2439,22 +2476,25 @@ Table of Contents
 
    Table 6: Summary of Validation Failure Conditions and ACME Outcomes
 
-   To mitigate potential denial-of-service risks from accounts with
-   extensive key rollover history, CAs MUST rate-limit failed validation
-   attempts per domain and account.
+   To mitigate potential denial-of-service risks, including from
+   accounts with retained key rollover history, CAs MUST rate-limit
+   failed validation attempts per domain and account.
 
    Failed-validation rate limits do not bound the computation of an
-   individual validation attempt.  Matching a historical thumbprint can
-   require examining the full retained-key history, even when validation
-   succeeds.  Because the size of an account's retained-key history is
-   determined by the account holder through keyChange requests, CAs
-   SHOULD also apply rate limits or quotas to keyChange operations or to
-   admitted validation attempts per account.  Within an individual
-   validation attempt, implementations can avoid repeated hashing across
-   multiple TXT records in an RRset by computing the candidate hashed
-   URIs once per retained key and comparing them across records.
-   Retained prior-key thumbprints are used solely to recompute candidate
-   hashed URIs during dns-persist-01 verification; a CA MUST NOT use
+   individual validation attempt, including one that succeeds.  A CA
+   needs to examine only prior keys eligible under its current
+   acceptance policy, not all thumbprints retained for other purposes.
+   CAs SHOULD limit the storage and verification work associated with
+   prior keys, using limits on retained and accepted history or other
+   resource controls appropriate to their policy.  Without such
+   controls, repeated account-key rollover can cause excessive storage
+   growth or validation work.  A finite bound on the number of eligible
+   prior keys limits the number of candidate computations per validation
+   attempt; limits or quotas on keyChange operations and admitted
+   validation attempts can provide additional protection.  Within an
+   individual attempt, implementations can avoid repeated hashing across
+   multiple TXT records by computing candidate hashed URIs once per
+   eligible key and comparing them across the RRset.  A CA MUST NOT use
    retained prior-key thumbprints to authenticate ACME requests or to
    resolve a JWK to an account.
 
@@ -2479,6 +2519,15 @@ Table of Contents
    DNS providers) MUST perform the pre-publication account check
    specified in Section 4.5 before transmitting inputs.
 
+   Clients SHOULD account for the CA's documented prior-key acceptance
+   policy when planning account-key rollover and record republication.
+   Otherwise, a record that remains present in DNS and has not reached
+   persistUntil can nevertheless fail validation after rollover.
+   Clients cannot assume a minimum acceptance period for prior keys.
+   Where another party publishes the records, the client needs to
+   coordinate the update with that party; the rollover and publication
+   timing considerations in Section 9.2.1 apply.
+
    Clients that manage or provision _validation-persist records SHOULD
    inspect their own local provisioning state (rather than relying on a
    DNS lookup) before initiating a new order.  Such clients SHOULD warn
@@ -2486,7 +2535,9 @@ Table of Contents
    is likely to expire before validation completes.  A client that skips
    this check risks initiating a validation attempt that the CA can
    reject with an incorrectResponse error (see Section 12.3) instead of
-   reporting an actionable, locally diagnosed cause.
+   reporting an actionable, locally diagnosed cause.  An unexpired
+   persistUntil value does not establish that the record's account key
+   remains eligible under the CA's current policy.
 
    When using ancestorDomain for a dns authorization (Section 6.1),
    using the record domain R recorded in configuration or local
@@ -2503,11 +2554,13 @@ Table of Contents
    timestamp (and, when the current account key provisioned the record,
    matches the expected accounturi for R or *) avoids failing the
    challenge against unrelated or planted records on shared parent
-   domains (Section 9.3).  Note, however, that a record provisioned
-   under an earlier account key can still be accepted by the CA
-   (Section 4.2) even though it will not match a hash computed from the
-   client's current key alone.  Ancestor discovery applies only to dns
-   authorizations (Section 7.2).
+   domains (Section 9.3).  A record provisioned under an earlier account
+   key can still be accepted if that key remains eligible under the CA's
+   current policy (Section 4.2), even though the record will not match a
+   hash computed from the client's current key alone.  A client cannot
+   infer prior-key acceptance merely from the continued presence of the
+   record in DNS.  Ancestor discovery applies only to dns authorizations
+   (Section 7.2).
 
 12.5.  DNS Provider Considerations
 
