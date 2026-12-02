@@ -802,8 +802,8 @@ Table of Contents
    Domain owners authorizing multiple issuers should consider:
 
    *Auditing*  Regularly audit DNS records so that only intended CAs
-      remain authorized.  Remove records for CAs that are no longer in
-      use.
+      remain authorized.  Remove records for CAs or ACME accounts that
+      are no longer in use.
 
    *Issuer and Account Checks*  Each record is checked against the
       validating CA's Issuer Domain Names and the requesting account, as
@@ -2666,6 +2666,11 @@ Table of Contents
 
    *  Providing inventory and audit views of _validation-persist records
       to support the inventory practices described in Section 4.5
+
+   *  Removing the record previously published for an ACME account when
+      publishing a replacement record for a different account on the
+      domain owner's behalf, unless the owner asks to keep both
+      (Section 4.3.1, Section 4.3.3)
 
 13.  Examples
 

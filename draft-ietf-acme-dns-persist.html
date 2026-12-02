@@ -1797,7 +1797,7 @@ _validation-persist.example.com. IN TXT (
 <span class="break"></span><dl class="dlParallel" id="section-4.3.3-2">
             <dt id="section-4.3.3-2.1"><strong>Auditing</strong></dt>
             <dd style="margin-left: 1.5em" id="section-4.3.3-2.2">
-              <p id="section-4.3.3-2.2.1">Regularly audit DNS records so that only intended CAs remain authorized. Remove records for CAs that are no longer in use.<a href="#section-4.3.3-2.2.1" class="pilcrow">¶</a></p>
+              <p id="section-4.3.3-2.2.1">Regularly audit DNS records so that only intended CAs remain authorized. Remove records for CAs or ACME accounts that are no longer in use.<a href="#section-4.3.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
             <dd class="break"></dd>
 <dt id="section-4.3.3-2.3"><strong>Issuer and Account Checks</strong></dt>
@@ -3066,6 +3066,9 @@ When no record satisfies validation, a CA <span class="bcp14">MAY</span> include
 </li>
           <li class="normal" id="section-12.5-2.6">
             <p id="section-12.5-2.6.1">Providing inventory and audit views of <code>_validation-persist</code> records to support the inventory practices described in <a href="#pre-provisioning-records" class="auto internal xref">Section 4.5</a><a href="#section-12.5-2.6.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-12.5-2.7">
+            <p id="section-12.5-2.7.1">Removing the record previously published for an ACME account when publishing a replacement record for a different account on the domain owner's behalf, unless the owner asks to keep both (<a href="#multiple-issuer-coexistence" class="auto internal xref">Section 4.3.1</a>, <a href="#multiple-issuer-management" class="auto internal xref">Section 4.3.3</a>)<a href="#section-12.5-2.7.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
