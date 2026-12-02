@@ -305,7 +305,7 @@ When a CA performs validation for a domain with multiple `_validation-persist` T
 Domain owners authorizing multiple issuers should consider:
 
 **Auditing**
-:   Regularly audit DNS records so that only intended CAs remain authorized. Remove records for CAs that are no longer in use.
+:   Regularly audit DNS records so that only intended CAs remain authorized. Remove records for CAs or ACME accounts that are no longer in use.
 
 **Issuer and Account Checks**
 :   Each record is checked against the validating CA's Issuer Domain Names and the requesting account, as specified in {{verification-procedure}}. These checks do not establish that the authorized CAs have independent infrastructure.
@@ -941,6 +941,7 @@ DNS providers supporting this validation method should consider:
 - Supporting workflows in which the provider computes and publishes `_validation-persist` records on a domain owner's behalf from the shareable values listed in {{pre-provisioning-records}}, none of which include private key material
 - Never requesting or storing ACME account private keys, which no record-management operation described in this document requires
 - Providing inventory and audit views of `_validation-persist` records to support the inventory practices described in {{pre-provisioning-records}}
+- Removing the record previously published for an ACME account when publishing a replacement record for a different account on the domain owner's behalf, unless the owner asks to keep both ({{multiple-issuer-coexistence}}, {{multiple-issuer-management}})
 
 # Examples {#examples}
 
