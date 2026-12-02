@@ -148,6 +148,7 @@ Table of Contents
      14.2.  Informative References
    Acknowledgments
    Change Log
+     Since draft-ietf-acme-dns-persist-03
      Since draft-ietf-acme-dns-persist-02
      Since draft-ietf-acme-dns-persist-01
    Authors' Addresses
@@ -509,8 +510,10 @@ Table of Contents
        ([RFC8555], Section 6.7; Section 12.3.1).  This rejection applies
        to the individual record; when several records are retrieved, the
        challenge-level error follows Section 12.3.1.  If a CA deprecates
-       or discontinues acceptance of a hash algorithm, domain owners
-       MUST re-provision records using an accepted hash algorithm.
+       or discontinues acceptance of an optional hash algorithm, domain
+       owners MUST re-provision records using an accepted hash
+       algorithm.  Retiring the mandatory sha-256 algorithm requires an
+       update to this specification.
 
        <base64url-digest> is the base64url encoding [RFC4648], with
        trailing padding (=) omitted, of the hash digest computed with
@@ -1551,7 +1554,16 @@ Table of Contents
       test server.  It has supported dns-persist-01 since release
       v2.10.0 (https://github.com/letsencrypt/pebble/releases/tag/
       v2.10.0), added in PR #536 (https://github.com/letsencrypt/pebble/
-      pull/536).  Source: https://github.com/letsencrypt/pebble
+      pull/536).  An update to -03 is in progress in PR #566
+      (https://github.com/letsencrypt/pebble/pull/566).  Source:
+      https://github.com/letsencrypt/pebble
+
+   DigiCert domain-control-validation (library):  Organization:
+      DigiCert.  The domain-control-validation library added a dns-
+      persist-01 validation method based on draft-ietf-acme-dns-
+      persist-02 in PR #121 (https://github.com/digicert/domain-control-
+      validation/pull/121).  Source: https://github.com/digicert/domain-
+      control-validation
 
    lego (client):  lego is an ACME client and library written in Go.  It
       has supported dns-persist-01 since release v5.0.0
@@ -1563,6 +1575,13 @@ Table of Contents
       Kubernetes.  A design proposal for dns-persist-01 is under review
       as draft PR #9487 (https://github.com/cert-manager/cert-manager/
       pull/9487).  Source: https://github.com/cert-manager/cert-manager
+
+   Posh-ACME (client):  Posh-ACME is an ACME client implemented as a
+      PowerShell module.  It has supported draft-ietf-acme-dns-
+      persist-02 since release v4.35.0 (https://github.com/rmbolger/
+      Posh-ACME/releases/tag/v4.35.0).  An update to -03 was merged in
+      PR #716 (https://github.com/rmbolger/Posh-ACME/pull/716) and is
+      not yet released.  Source: https://github.com/rmbolger/Posh-ACME
 
    Implementations of revisions -00 and -01 use the dns-persist-01
    challenge type with a raw account URL in accounturi.  Revisions -02
@@ -1677,10 +1696,13 @@ Table of Contents
    plan republication with the DNS publisher before rollover using the
    CA's documented policy; this specification does not guarantee an
    overlap period.  On a CA that accepts no prior keys, a subscriber can
-   avoid a validation gap either by pre-publishing a record computed
-   with a replacement key ahead of keyChange (removing the record or
-   destroying the unused key if the rollover is aborted) or by migrating
-   to a new ACME account.
+   avoid a validation gap either by publishing an additional record
+   computed with a replacement key alongside the current record
+   sufficiently ahead of keyChange for the additional record to become
+   available and cached RRsets lacking it to expire (removing the
+   superseded record after successful rollover, or removing the
+   replacement record and destroying the unused key if the rollover is
+   aborted) or by migrating to a new ACME account.
 
    These rules govern subsequent dns-persist-01 verification and do not
    invalidate existing authorizations or orders merely because the
@@ -1735,13 +1757,15 @@ Table of Contents
    value closes this gap by additionally binding the account key.  A CA
    recomputes the digest using the requesting account's current key or
    an eligible prior key whose association with that account the CA has
-   established.  An attacker therefore cannot make an honest CA accept,
-   for the attacker's account, a digest the victim published, because
-   the attacker does not hold the victim's private key.  An attacker who
-   substitutes a different account URL still cannot produce a validating
-   record without the corresponding key.  This substitution resistance
-   is the reason this document defines only the accountdigest value and
-   does not permit a raw account URL.
+   established.  A digest computed for the victim's account URL cannot
+   validate for a different account URL.  Substituting only the account
+   URL while the client hashes its own account key does not produce a
+   record that validates for the substituted account, provided the
+   client's key is not also eligible for that substituted account, and
+   the attacker cannot authenticate ACME requests as the victim's
+   account without the victim's current private key.  This substitution
+   resistance is the reason this document defines only the accountdigest
+   value and does not permit a raw account URL.
 
    *Role of the account key (privacy).* ACME account URLs are frequently
    low in entropy (e.g., a short, sequential account identifier of only
@@ -2008,9 +2032,10 @@ Table of Contents
    perspective to observe the same accountdigest value, and any required
    policy=wildcard parameter, that the primary perspective relied on.  A
    policy can also limit the authorization's expires value to the
-   earliest persistUntil timestamp present on the selected qualifying
-   record at the primary perspective and at each corroborating
-   perspective that the policy counts.
+   earliest persistUntil timestamp present among the selected qualifying
+   records at the primary perspective and each corroborating perspective
+   that the policy counts (ignoring selected records that omit
+   persistUntil).
 
 9.10.  Validation Data Reuse
 
@@ -2125,11 +2150,11 @@ Table of Contents
 
    CAs implementing this method MUST:
 
-   *  During a validation attempt, fail the validation if the
-      corresponding DNS TXT record is no longer present or if its
-      content does not meet the requirements of this specification
-      (e.g., incorrect issuer-domain-name, missing accountdigest,
-      altered policy).
+   *  During a validation attempt, fail validation if no retrieved TXT
+      record satisfies all requirements of this specification (for
+      example, because the record was removed, or because no record has
+      a matching issuer-domain-name, a qualifying accountdigest, and any
+      required policy).
 
    *  Respect the persistUntil constraint as specified in Section 4.1,
       setting authorization expiration to no later than the specified
@@ -2170,7 +2195,10 @@ Table of Contents
    Choices that weaken the mitigation:  The domain-omitted opt-out
       (Section 4.1) publishes the same value in every record that uses
       it.  A CAA accounturi parameter (Section 9.8) publishes the
-      account URL itself.  Sharing the account URL with a DNS operator
+      account URL itself.  Publishing a separate accounturi TXT record
+      at the same Validation Domain Name for a validation method or
+      earlier revision that uses raw account URLs similarly exposes the
+      account URL in DNS.  Sharing the account URL with a DNS operator
       or other third party lets that party link the account's records
       (Section 4.5).  Domain owners who need domains to stay unlinked
       can use separate ACME accounts.
@@ -2435,63 +2463,98 @@ Table of Contents
    authorization flow by issuing a new pending challenge.
 
    Table 6 summarizes the challenge-response, DNS validation, and Just-
-   in-Time outcomes for common failure conditions:
+   in-Time outcomes for common failure conditions.  DNS-validation rows
+   apply when no retrieved record satisfies validation after issuer
+   filtering, and retain the normative strength specified above:
 
-   +========================+==========+=================+============+
-   |Failure Condition       |Stage     |Challenge Outcome|Just-in-Time|
-   |                        |          |                 |Outcome     |
-   +========================+==========+=================+============+
-   |Invalid ancestorDomain  |Challenge |malformed        |N/A         |
-   |syntax, length, non-    |POST      |(challenge state |            |
-   |ancestor, or R == A;    |(HTTP)    |unchanged)       |            |
-   |ancestorDomain sent for |          |                 |            |
-   |ip authorization;       |          |                 |            |
-   |modifying ancestorDomain|          |                 |            |
-   |after acceptance; {}    |          |                 |            |
-   |when _validation-       |          |                 |            |
-   |persist.<A> is too long |          |                 |            |
-   +------------------------+----------+-----------------+------------+
-   |Request declined under  |Challenge |unauthorized     |No valid    |
-   |the public-suffix       |POST      |(challenge state |transition; |
-   |guidance, or CA policy  |(HTTP)    |unchanged)       |pending     |
-   |disallows ancestor      |          |                 |challenge   |
-   |                        |          |                 |issued      |
-   +------------------------+----------+-----------------+------------+
-   |Discontinued <hash-alg> |DNS       |malformed or     |Fall back to|
-   |token in TXT record     |Validation|incorrectResponse|pending     |
-   |(Section 4.1, item 3)   |          |(invalid)        |challenge   |
-   +------------------------+----------+-----------------+------------+
-   |Other TXT syntax        |DNS       |malformed or     |Fall back to|
-   |violation (duplicate    |Validation|incorrectResponse|pending     |
-   |recognized parameter,   |          |(invalid)        |challenge   |
-   |missing accountdigest,  |          |                 |            |
-   |accounturi present,     |          |                 |            |
-   |invalid persistUntil    |          |                 |            |
-   |integer, malformed      |          |                 |            |
-   |accountdigest value)    |          |                 |            |
-   +------------------------+----------+-----------------+------------+
-   |Record matches syntax,  |DNS       |incorrectResponse|Fall back to|
-   |hash algorithm, issuer, |Validation|(invalid),       |pending     |
-   |live requesting account |          |optionally with a|challenge   |
-   |(current or eligible    |          |detail message   |            |
-   |prior key), and scope   |          |indicating       |            |
-   |but fails solely due to |          |expiration       |            |
-   |expired persistUntil (no|          |                 |            |
-   |other record validates) |          |                 |            |
-   +------------------------+----------+-----------------+------------+
-   |Completed lookup finds  |DNS       |incorrectResponse|Fall back to|
-   |no qualifying TXT       |Validation|(invalid)        |pending     |
-   |record, issuer-domain-  |          |                 |challenge   |
-   |name mismatch,          |          |                 |            |
-   |accountdigest mismatch  |          |                 |            |
-   |under the current prior-|          |                 |            |
-   |key policy, or missing  |          |                 |            |
-   |required policy=wildcard|          |                 |            |
-   +------------------------+----------+-----------------+------------+
-   |DNS query, timeout, or  |DNS       |dns (invalid)    |Fall back to|
-   |DNSSEC validation       |Validation|                 |pending     |
-   |failure                 |          |                 |challenge   |
-   +------------------------+----------+-----------------+------------+
+   +===================+============+===================+=============+
+   | Failure Condition | Stage      | Challenge Outcome | Just-in-    |
+   |                   |            |                   | Time        |
+   |                   |            |                   | Outcome     |
+   +===================+============+===================+=============+
+   | Invalid           | Challenge  | malformed         | N/A         |
+   | ancestorDomain    | POST       | (challenge state  |             |
+   | syntax, length,   | (HTTP)     | unchanged)        |             |
+   | non-ancestor, or  |            |                   |             |
+   | R == A;           |            |                   |             |
+   | ancestorDomain    |            |                   |             |
+   | sent for ip       |            |                   |             |
+   | authorization;    |            |                   |             |
+   | modifying         |            |                   |             |
+   | ancestorDomain    |            |                   |             |
+   | after acceptance; |            |                   |             |
+   | {} when           |            |                   |             |
+   | _validation-      |            |                   |             |
+   | persist.<A> is    |            |                   |             |
+   | too long          |            |                   |             |
+   +-------------------+------------+-------------------+-------------+
+   | Request declined  | Challenge  | unauthorized      | Suffix-     |
+   | under the public- | POST       | (challenge state  | level       |
+   | suffix guidance,  | (HTTP)     | unchanged)        | refusal: no |
+   | or CA policy      |            |                   | valid       |
+   | disallows         |            |                   | transition, |
+   | ancestor          |            |                   | pending     |
+   |                   |            |                   | challenge   |
+   |                   |            |                   | issued;     |
+   |                   |            |                   | ancestor-   |
+   |                   |            |                   | selection   |
+   |                   |            |                   | refusal: N/ |
+   |                   |            |                   | A           |
+   +-------------------+------------+-------------------+-------------+
+   | Discontinued      | DNS        | malformed or      | Fall back   |
+   | <hash-alg> token  | Validation | incorrectResponse | to pending  |
+   | in TXT record     |            | (invalid)         | challenge   |
+   | (Section 4.1,     |            |                   |             |
+   | item 3)           |            |                   |             |
+   +-------------------+------------+-------------------+-------------+
+   | Other TXT syntax  | DNS        | malformed or      | Fall back   |
+   | violation         | Validation | incorrectResponse | to pending  |
+   | (duplicate        |            | (invalid)         | challenge   |
+   | recognized        |            |                   |             |
+   | parameter,        |            |                   |             |
+   | missing           |            |                   |             |
+   | accountdigest,    |            |                   |             |
+   | accounturi        |            |                   |             |
+   | present, invalid  |            |                   |             |
+   | persistUntil      |            |                   |             |
+   | integer,          |            |                   |             |
+   | malformed         |            |                   |             |
+   | accountdigest     |            |                   |             |
+   | value)            |            |                   |             |
+   +-------------------+------------+-------------------+-------------+
+   | Record matches    | DNS        | incorrectResponse | Fall back   |
+   | syntax, hash      | Validation | (invalid),        | to pending  |
+   | algorithm,        |            | optionally with a | challenge   |
+   | issuer, live      |            | detail message    |             |
+   | requesting        |            | indicating        |             |
+   | account (current  |            | expiration        |             |
+   | or eligible prior |            |                   |             |
+   | key), and scope   |            |                   |             |
+   | but fails solely  |            |                   |             |
+   | due to expired    |            |                   |             |
+   | persistUntil (no  |            |                   |             |
+   | other record      |            |                   |             |
+   | validates)        |            |                   |             |
+   +-------------------+------------+-------------------+-------------+
+   | Completed lookup  | DNS        | incorrectResponse | Fall back   |
+   | finds no          | Validation | (invalid)         | to pending  |
+   | qualifying TXT    |            |                   | challenge   |
+   | record, issuer-   |            |                   |             |
+   | domain-name       |            |                   |             |
+   | mismatch,         |            |                   |             |
+   | accountdigest     |            |                   |             |
+   | mismatch under    |            |                   |             |
+   | the current       |            |                   |             |
+   | prior-key policy, |            |                   |             |
+   | or missing        |            |                   |             |
+   | required          |            |                   |             |
+   | policy=wildcard   |            |                   |             |
+   +-------------------+------------+-------------------+-------------+
+   | DNS query,        | DNS        | dns (invalid)     | Fall back   |
+   | timeout, or       | Validation |                   | to pending  |
+   | DNSSEC validation |            |                   | challenge   |
+   | failure           |            |                   |             |
+   +-------------------+------------+-------------------+-------------+
 
    Table 6: Summary of Validation Failure Conditions and ACME Outcomes
 
@@ -2566,20 +2629,21 @@ Table of Contents
    immediate parent of A (most-specific ancestor first) with a small
    step limit, avoiding queries at or above known public suffixes,
    single-label TLDs, and the DNS root unless configured for a single-
-   organization suffix.  Checking locally before submitting the
-   challenge response that a candidate record's issuer-domain-name
-   matches an entry in the challenge's issuerDomainNames (Section 4.1),
+   organization suffix.  Before submitting the challenge response,
+   checking locally that a candidate record has an issuer-domain-name
+   matching an entry in the challenge's issuerDomainNames (Section 4.1),
    includes policy=wildcard, does not contain an accounturi parameter,
-   and has not passed any persistUntil timestamp (and, when the current
-   account key provisioned the record, matches the expected
-   accountdigest for R or *) avoids failing the challenge against
-   unrelated or planted records on shared parent domains (Section 9.3).
-   A record provisioned under an earlier account key can still be
-   accepted if that key remains eligible under the CA's current policy
-   (Section 4.2), even though the record will not match a hash computed
-   from the client's current key alone.  A client cannot infer prior-key
-   acceptance merely from the continued presence of the record in DNS.
-   Ancestor discovery applies only to dns authorizations (Section 7.2).
+   and has not passed any persistUntil timestamp avoids failing the
+   challenge against unrelated or planted records on shared parent
+   domains (Section 9.3).  When the current account key provisioned the
+   record, the client can also check that its accountdigest matches the
+   expected value for R or *. A record provisioned under an earlier
+   account key can still be accepted if that key remains eligible under
+   the CA's current policy (Section 4.2), even though the record will
+   not match a hash computed from the client's current key alone.  A
+   client cannot infer prior-key acceptance merely from the continued
+   presence of the record in DNS.  Ancestor discovery applies only to
+   dns authorizations (Section 7.2).
 
 12.5.  DNS Provider Considerations
 
@@ -3014,6 +3078,70 @@ Acknowledgments
 Change Log
 
    RFC Editor: please remove this section before publication.
+
+Since draft-ietf-acme-dns-persist-03
+
+   *  Replaced the TXT accounturi parameter with accountdigest=<hash-
+      alg>/<base64url-digest> and removed accountHashPrefix and its
+      proposed directory metadata registration (Section 4.1).  The
+      digest construction, algorithm identifiers, domain handling, and
+      digest test vectors are unchanged.  CAA accounturi is unchanged.
+
+   *  Specified that a CA rejects a record that contains an accounturi
+      parameter.  One record cannot satisfy both parameter formats;
+      separate records at the same Validation Domain Name can
+      (Section 4.1, Section 8).
+
+   *  Retained the dns-persist-01 challenge identifier and documented
+      the format change from -03 and the existing incompatibility with
+      deployed raw-account-URL revisions, including Google Trust
+      Services' -01 implementation (Section 8).
+
+   *  Made retention and acceptance of prior account-key thumbprints
+      optional under CA policy, while preserving current-key acceptance
+      and live account-status checks.  No minimum historical-key count
+      or retention or acceptance period is required (Section 4.2).
+
+   *  Distinguished validation eligibility from audit retention and
+      caching, documented rollover-related record updates and possible
+      validation gaps, and preserved [RFC8555], Section 7.3.5 account-
+      key rollover behavior for pending orders and authorization
+      transactions (Section 9.2.1).
+
+   *  Allowed a client to publish a record computed with a newly
+      generated replacement key ahead of a planned keyChange, and
+      described how a subscriber can avoid a validation gap on a CA that
+      accepts no prior keys (Section 4.1, Section 9.2.1).
+
+   *  Removed the persistExpired error type introduced in -03, including
+      its IANA registration.  Completed DNS TXT validation failures,
+      including an expired persistUntil, are now recommended to be
+      reported using incorrectResponse, with malformed remaining an
+      alternative for TXT syntax errors.  The unauthorized error type
+      remains for challenge responses declined by policy, and the dns
+      error type applies to DNS query, timeout, and DNSSEC validation
+      failures.  A CA can include an optional human-readable detail
+      message about expiration only when a record of the live requesting
+      account fails solely because of expiration (Section 12.3.1).
+
+   *  Allowed a CA to return either malformed or incorrectResponse for a
+      record that uses a discontinued <hash-alg>, consistent with other
+      TXT syntax errors (Section 4.1, Section 12.3.1).
+
+   *  Specified that failed-validation rate limits address accounts with
+      retained key rollover history (Section 12.3.1).
+
+   *  Added an informative note on Multi-Perspective Issuance
+      Corroboration when perspectives observe different qualifying
+      records (Section 9.9.2).
+
+   *  Clarified multi-record validation failure handling (Section 9.12)
+      and noted in Privacy Considerations that a separate raw-URL
+      accounturi TXT record exposes the account URL in DNS (Section 10).
+
+   *  Updated the implementation status for Google Trust Services,
+      Boulder, Pebble, DigiCert domain-control-validation, and Posh-ACME
+      (Section 8).
 
 Since draft-ietf-acme-dns-persist-02
 
