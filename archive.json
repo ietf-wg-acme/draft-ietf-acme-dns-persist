@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-01T13:02:49.697477+00:00",
+  "timestamp": "2026-12-03T22:50:08.531863+00:00",
   "repo": "ietf-wg-acme/draft-ietf-acme-dns-persist",
   "labels": [
     {
@@ -7508,24 +7508,26 @@
       "id": "PR_kwDOO4VY2c8AAAABQyVh3w",
       "title": "feat: make prior account-key retention and acceptance optional (MAY)",
       "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/91",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "sheurich",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "Relax historical account-key retention and prior-key acceptance from a mandatory lifetime `MUST` to an optional `MAY` governed by CA policy.\n\n### What changed\n\n- **Verification & retention (\u00a74.1, \u00a74.2):** Current-key acceptance and live `valid` account-status checks remain mandatory (`MUST`). Retaining prior account-key thumbprints (e.g., for audit) and accepting them for `dns-persist-01` validation are now independently optional (`MAY`), with no required minimum count or retention window.\n- **Documentation & caching (\u00a74.2):** CAs `SHOULD` document their prior-key retention and acceptance policy so subscribers can plan rollover. Cached matches `MUST NOT` be accepted after a key ceases to be eligible under CA policy or bypass live account-status checks.\n- **Zero-downtime rollover (\u00a74.1, \u00a74.5, \u00a79.2.1):** Allows a client to pre-publish a record computed with a newly generated replacement key ahead of a planned `keyChange` (authenticating the \u00a74.5 pre-publication POST-as-GET check with the account's current key), or migrate via a new ACME account, when a CA retains no prior keys. Explicitly preserves RFC 8555 \u00a77.3.5 (pending orders and authorization transactions are not invalidated on `keyChange`).\n- **Resource controls & security/privacy (\u00a79.2, \u00a79.12, \u00a710, \u00a712.3, \u00a712.4):** Updates compromise, revocation, privacy (noting audit-retained thumbprints still allow CA-side correlation), and DoS/resource-control guidance (recommending bounds on prior-key storage and verification work rather than mandating `keyChange` rate limits).\n\n### Verification\n\n- `make lint`, `make` (`kramdown-rfc`, `xml2rfc` TXT/HTML), and `make check` (`idnits`) pass cleanly.\n",
       "createdAt": "2026-11-20T22:59:13Z",
-      "updatedAt": "2026-12-01T00:03:01Z",
+      "updatedAt": "2026-12-02T00:12:38Z",
       "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "baseRefName": "main",
       "baseRefOid": "272951c37d5ccf77206b779a132b5f291f58e01c",
       "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "headRefName": "key-retention-may",
       "headRefOid": "4d2c10ab2a87f8511a930c8f9160e3ba062a0776",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "closedAt": "2026-12-02T00:08:38Z",
+      "mergedAt": "2026-12-02T00:08:38Z",
+      "mergedBy": "sheurich",
+      "mergeCommit": {
+        "oid": "2e0890f52d6623a42837ea1eaf9c4149f18fcbe4"
+      },
       "comments": [],
       "reviews": [
         {
@@ -7580,6 +7582,26 @@
           "createdAt": "2026-12-01T00:03:01Z",
           "updatedAt": "2026-12-01T00:03:01Z",
           "comments": []
+        },
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbh9Yxg",
+          "commit": {
+            "abbreviatedOid": "4d2c10a"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe1 Changes recommended\n\nThe rollover guidance does not require publishing both records and waiting for propagation and old-only cache expiry before switching keys or accounts, leaving a validation gap.\n\n<details open>\n<summary><strong>1 open issue</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.png\" alt=\"Low severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Publish and propagate both keys before switching accounts](https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/91#discussion_r4762888818) \u00b7 New\n</details>\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nThis PR makes historical account-key retention and acceptance optional in the persistent DNS validation draft, while preserving mandatory current-key acceptance and live account-status checks.\n\n**Changes:**\n- Defines CA-controlled prior-key policies and cache eligibility rules.\n- Adds rollover and replacement-key pre-publication guidance.\n- Updates security, privacy, error handling, and resource-control guidance.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| draft-ietf-acme-dns-persist.md | Revises verification requirements and related guidance for optional prior-key retention and acceptance. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T00:12:37Z",
+          "updatedAt": "2026-12-02T00:12:37Z",
+          "comments": [
+            {
+              "originalPosition": 82,
+              "body": "Pre-publication alone does not ensure a gap-free rollover: a resolver can still return an old-key-only RRset after `keyChange`, when a CA accepting no prior keys must reject it. Replacing the old record outright can also break validation before rollover. Specify publishing both records together and waiting for authoritative propagation and old-only cached RRsets to expire before switching keys or accounts (review guide \u00a73).",
+              "createdAt": "2026-12-02T00:12:37Z",
+              "updatedAt": "2026-12-02T00:12:38Z"
+            }
+          ]
         }
       ]
     },
@@ -7588,24 +7610,26 @@
       "id": "PR_kwDOO4VY2c8AAAABQyVj-w",
       "title": "feat: remove persistExpired error type in favor of incorrectResponse",
       "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/92",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "sheurich",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "Remove the `persistExpired` ACME error type (`urn:ietf:params:acme:error:persistExpired`) and its IANA Error Types registry entry, and use `incorrectResponse` for DNS TXT validation failures.\n\n### What changed\n\n- **IANA & error handling (\u00a76.2, \u00a711, \u00a712.3.1, Table 6):** Removes the `ACME Error Types Registry` subsection registering `persistExpired`. Switches DNS TXT validation failures (including expired `persistUntil`, missing qualifying record on a completed lookup, digest/issuer mismatch, missing required `policy=wildcard`, and optional non-mandated TXT-syntax fallback) to `incorrectResponse` per RFC 8555 \u00a76.7, keeps `unauthorized` for HTTP policy rejections (\u00a76.2 items 4 & 7), and notes `dns` for DNS query/timeout/DNSSEC failures.\n- **Privacy-gated optional `detail` (\u00a710, \u00a712.3.1, Table 6):** A CA `MAY` include a human-readable `detail` message (RFC 8555 \u00a76.7) on `incorrectResponse` indicating that `persistUntil` has expired when no record validates and at least one retrieved record matches syntax, hash algorithm, `issuerDomainNames`, live requesting account, and any `policy=wildcard` requirement, failing solely due to `persistUntil`. A CA `MUST NOT` indicate expiration in `detail` otherwise, and any such detail `MUST` refer only to records meeting those conditions. Retains a brief pointer in Section 10 (`Privacy Considerations`).\n- **Cross-references (\u00a712.4):** Updates client guidelines for `incorrectResponse` (historical `Since -02` Change Log text is kept with the deleted IANA anchor reference removed).\n\n### Verification\n\n- `make lint`, `make` (`kramdown-rfc`, `xml2rfc` TXT/HTML), and `make check` (`idnits`) pass cleanly.\n",
       "createdAt": "2026-11-20T22:59:16Z",
-      "updatedAt": "2026-11-24T17:37:52Z",
+      "updatedAt": "2026-12-02T00:10:55Z",
       "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "baseRefName": "main",
-      "baseRefOid": "272951c37d5ccf77206b779a132b5f291f58e01c",
+      "baseRefOid": "2e0890f52d6623a42837ea1eaf9c4149f18fcbe4",
       "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "headRefName": "drop-persist-expired",
-      "headRefOid": "9ea5df6ab4850c952c162c3ac1daedffca91a837",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "1a119230337452eb9d6ed682dcde4d5da0d606d1",
+      "closedAt": "2026-12-02T00:09:16Z",
+      "mergedAt": "2026-12-02T00:09:16Z",
+      "mergedBy": "sheurich",
+      "mergeCommit": {
+        "oid": "400c19ca7d4195698593065293acc45c62ae71f5"
+      },
       "comments": [
         {
           "author": "aarongable",
@@ -7629,31 +7653,47 @@
           "updatedAt": "2026-11-24T17:37:52Z"
         }
       ],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbh8WQQ",
+          "commit": {
+            "abbreviatedOid": "1a11923"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nNo active review issues remain for the DNS validation error-handling changes.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nThis PR simplifies the ACME persistent DNS validation draft by replacing `persistExpired` with the existing `incorrectResponse` error type.\n\n**Changes:**\n- Removes the dedicated IANA error registration and updates validation-error guidance.\n- Restricts optional expiration details to otherwise qualifying records for the requesting account and issuer.\n- Updates client guidance, privacy text, and the error summary table.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| draft-ietf-acme-dns-persist.md | Revises error handling, expiration disclosure rules, IANA registrations, and related guidance. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T00:10:55Z",
+          "updatedAt": "2026-12-02T00:10:55Z",
+          "comments": []
+        }
+      ]
     },
     {
       "number": 93,
       "id": "PR_kwDOO4VY2c8AAAABRZWL1Q",
       "title": "feat: replace accounturi and accountHashPrefix with accountdigest",
       "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/93",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "sheurich",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "Replace the `accounturi` parameter and `accountHashPrefix` URI wrapper with `accountdigest=<hash-alg>/<base64url-digest>`.\n\n### What changed\n\n- **Record format & comparison (\u00a71, \u00a74.1, \u00a74.2):** Renames the mandatory TXT parameter from `accounturi` to `accountdigest` with value `<hash-alg>/<base64url-digest>` (for example, `accountdigest=sha-256/5SQm7n6tPh2-PlLbCKGnViTXX5z19SCN4cPGQHSk-kw`). Preserves the exact digest preimage `H(length_of_domain || domain_name || key || account_URL)`, `sha-256` MTI and RFC 6920 algorithm agility, all 43-character test-vector digests, and the `dns-persist-01` challenge identifier. Requires exact, case-sensitive ASCII equality with no URI parsing or normalization, and leaves CAA `accounturi` (RFC 8657) unchanged.\n- **Remove `accountHashPrefix` (\u00a74.1, \u00a74.5, \u00a711.3, \u00a712.1):** Removes `accountHashPrefix` from ACME directory `meta`, the IANA Directory Metadata Fields table (leaving `issuerDomainNames`), client/publisher prefix character checks, prefix migration rules (retaining the mandatory `account-URL` migration period), and directory/delegation examples.\n- **Discontinued algorithm errors (\u00a74.1, \u00a712.3.1, Table 6):** Allows a CA to return either `malformed` or `unauthorized` for a discontinued `<hash-alg>` token, consistent with other DNS TXT syntax errors.\n- **Implementation Status, Security & Examples (\u00a77.3, \u00a78, \u00a79.2, \u00a79.7, \u00a710, \u00a713):** Updates section titles, figures, examples (\u2264 72 columns in rendered text), and Implementation Status non-interoperability notes for `-00`/`-01` (including GTS) and `-02`/`-03`.\n\n### Verification\n\n- `make lint`, `make` (`kramdown-rfc`, `xml2rfc` TXT/HTML), and `make check` (`idnits`) pass cleanly.\n",
       "createdAt": "2026-11-23T22:34:11Z",
-      "updatedAt": "2026-11-30T01:42:18Z",
+      "updatedAt": "2026-12-02T00:13:30Z",
       "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "baseRefName": "main",
-      "baseRefOid": "272951c37d5ccf77206b779a132b5f291f58e01c",
+      "baseRefOid": "400c19ca7d4195698593065293acc45c62ae71f5",
       "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "headRefName": "accountdigest",
-      "headRefOid": "83b1c9c5d78be0a7e53e5659a0bb9252974818e3",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "0ba69d8b2e380206d94c96670c70201efc906b3e",
+      "closedAt": "2026-12-02T00:10:26Z",
+      "mergedAt": "2026-12-02T00:10:26Z",
+      "mergedBy": "sheurich",
+      "mergeCommit": {
+        "oid": "7746ab4a003bdc1fdb1768951cd719c88fa58b60"
+      },
       "comments": [
         {
           "author": "orangepizza",
@@ -7759,6 +7799,26 @@
               "updatedAt": "2026-11-24T22:29:02Z"
             }
           ]
+        },
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbh95JQ",
+          "commit": {
+            "abbreviatedOid": "0ba69d8"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe1 Changes recommended\n\nThe PR description names `unauthorized` for discontinued algorithms, while the requirement and error table specify `incorrectResponse`, creating inconsistent guidance for client error handling.\n\n<details open>\n<summary><strong>1 open issue</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.png\" alt=\"Low severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Align discontinued-algorithm errors with incorrectResponse requirements](https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/93#discussion_r4762895833) \u00b7 New\n</details>\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nThis PR simplifies account binding in the ACME persistent DNS validation draft by replacing hashed account URIs with `accountdigest`, while preserving the digest construction.\n\n**Changes:**\n- Defines the new record format and exact comparison rules, rejecting legacy `accounturi` parameters.\n- Removes `accountHashPrefix` metadata and related provisioning requirements.\n- Updates examples, security guidance, error handling, and compatibility notes.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| draft-ietf-acme-dns-persist.md | Updates protocol requirements and supporting guidance for `accountdigest`. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T00:13:29Z",
+          "updatedAt": "2026-12-02T00:13:29Z",
+          "comments": [
+            {
+              "originalPosition": 34,
+              "body": "The PR description says discontinued algorithms may return `malformed` or `unauthorized`, but this requirement and the error summary table specify `malformed` or `incorrectResponse`. These are distinct ACME error types with different client handling. Please align the description with `incorrectResponse`, or update the coupled error-handling requirements if `unauthorized` is intended.",
+              "createdAt": "2026-12-02T00:13:29Z",
+              "updatedAt": "2026-12-02T00:13:30Z"
+            }
+          ]
         }
       ]
     },
@@ -7767,26 +7827,133 @@
       "id": "PR_kwDOO4VY2c8AAAABRrqueA",
       "title": "docs: note MPIC corroboration when perspectives observe different records",
       "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/94",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "sheurich",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "Add one informative paragraph to Multi-Perspective Validation (Section 9.9.2), following Ameer Ghani's question on the list about perspectives that observe different qualifying values.\n\n### What changed\n\n- Notes that perspectives can select different qualifying records, and that an attacker on one perspective's network path can alter a record's parameters while other perspectives observe the authentic record.\n- Leaves corroboration rules to the CA's MPIC policy and applicable root program requirements, and states that such policy adds to the existing verification, expiration, and DNSSEC requirements.\n- Adds no BCP 14 requirement and changes none.\n\nList thread: https://mailarchive.ietf.org/arch/msg/acme/AnjZChVVcJY4CkuHUWESI_puxNc/\n\n### Verification\n\n- `make lint`, `make`, and `make check` pass.\n",
       "createdAt": "2026-11-24T22:46:56Z",
-      "updatedAt": "2026-11-24T22:46:56Z",
+      "updatedAt": "2026-12-02T00:12:16Z",
       "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "baseRefName": "main",
-      "baseRefOid": "272951c37d5ccf77206b779a132b5f291f58e01c",
+      "baseRefOid": "7746ab4a003bdc1fdb1768951cd719c88fa58b60",
       "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
       "headRefName": "mpic-note",
-      "headRefOid": "24bb680e218c78b057e3e8809c877aff43bc899a",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "71a612c5238db79f4b8f9bcfc3da61ba8e53e28c",
+      "closedAt": "2026-12-02T00:10:51Z",
+      "mergedAt": "2026-12-02T00:10:51Z",
+      "mergedBy": "sheurich",
+      "mergeCommit": {
+        "oid": "7e0273ee05ec8378b1ae7953f9002acd881751d9"
+      },
       "comments": [],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbh9KhA",
+          "commit": {
+            "abbreviatedOid": "71a612c"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nNo active review issues are identified for the added DNS-record corroboration guidance.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nAdds informative guidance to the ACME dns-persist draft on corroborating different DNS records across validation perspectives.\n\n**Changes:**\n- Explains differing qualifying records and possible attacker modifications.\n- Gives corroboration and expiration-policy examples while preserving existing normative requirements.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| draft-ietf-acme-dns-persist.md | Adds multi-perspective corroboration guidance without changing protocol requirements. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T00:12:16Z",
+          "updatedAt": "2026-12-02T00:12:16Z",
+          "comments": []
+        }
+      ]
+    },
+    {
+      "number": 95,
+      "id": "PR_kwDOO4VY2c8AAAABTZyMNg",
+      "title": "docs: prepare draft-ietf-acme-dns-persist-04",
+      "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/95",
+      "state": "MERGED",
+      "author": "sheurich",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Finalizes draft-ietf-acme-dns-persist-04 after merging #91, #92, #93, and #94:\n\n- Refreshes Section 8 Implementation Status (Pebble PR #566, DigiCert domain-control-validation PR #121, Posh-ACME v4.35.0 and PR #716).\n- Adds the \"Since draft-ietf-acme-dns-persist-03\" Change Log.\n- Aligns Section 9.10 revocation failure wording with multi-record verification in Sections 4.2 and 4.3.\n- Notes in Section 10 Privacy Considerations that publishing a separate raw-URL `accounturi` TXT record exposes the account URL in DNS.\n- Clarifies mandatory `sha-256` retirement (Section 4.1), replacement-key DNS propagation timing (Section 9.2.1), substitution-resistance wording (Section 9.3), informative MPIC `persistUntil` omission handling (Section 9.9.2), the error-handling summary table (Section 12.1.2), and ancestor pre-check prose (Section 12.2).\n\nVerified with `make lint`, `make`, `make check` (idnits), 72-column line check, and test-vector verification.",
+      "createdAt": "2026-12-02T00:11:23Z",
+      "updatedAt": "2026-12-02T00:14:58Z",
+      "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
+      "baseRefName": "main",
+      "baseRefOid": "7e0273ee05ec8378b1ae7953f9002acd881751d9",
+      "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
+      "headRefName": "release-04-prep",
+      "headRefOid": "b388d55539359c1c763230df280f28ed8726f80e",
+      "closedAt": "2026-12-02T00:11:30Z",
+      "mergedAt": "2026-12-02T00:11:30Z",
+      "mergedBy": "sheurich",
+      "mergeCommit": {
+        "oid": "647da0cf2530a95098cbc11935e111e1ff7fe40f"
+      },
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbh-t7w",
+          "commit": {
+            "abbreviatedOid": "b388d55"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe1 Changes recommended\n\nThe text treats preliminary filters as proof of account binding, although a record may pass them while its accountdigest does not authorize the requesting account.\n\n<details open>\n<summary><strong>1 open issue</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.png\" alt=\"Low severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Clarify issuer and policy checks are preliminary filters](https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/95#discussion_r4762907639) \u00b7 New\n</details>\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nPrepares revision -04 of the ACME persistent DNS validation draft, documenting merged changes and clarifying protocol guidance.\n\n**Changes:**\n- Refreshes implementation status for Pebble, DigiCert, and Posh-ACME.\n- Adds the change log since revision -03.\n- Clarifies rollover timing, validation failures, security/privacy considerations, and client checks.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| `draft-ietf-acme-dns-persist.md` | Updates release documentation and clarifies validation and operational guidance for revision -04. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T00:14:57Z",
+          "updatedAt": "2026-12-02T00:14:57Z",
+          "comments": [
+            {
+              "originalPosition": 96,
+              "body": "These checks can pass for another tenant's record with the same issuer, `policy=wildcard`, and no expiration, even though its `accountdigest` does not authorize the requesting account. If no other record at that ancestor qualifies, validation still fails. Please describe these as preliminary filters rather than proof of account binding, keeping the separate digest-verification guidance (.github/copilot-instructions.md \u00a77, internal consistency).",
+              "createdAt": "2026-12-02T00:14:57Z",
+              "updatedAt": "2026-12-02T00:14:57Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 96,
+      "id": "PR_kwDOO4VY2c8AAAABTiISOg",
+      "title": "docs: note removing replaced ACME account records in Sections 4.3.3 and 12.5",
+      "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/96",
+      "state": "MERGED",
+      "author": "sheurich",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Adds two informative clarifications for the next revision:\n\n- Section 4.3.3 (Auditing): extend record removal guidance from CAs to CAs or ACME accounts no longer in use.\n- Section 12.5 (DNS Provider Considerations): add a bullet on removing the previous ACME account's record when publishing a replacement record for a different account on the domain owner's behalf, unless the owner asks to keep both.\n\nVerified with `make lint`, `make`, and 72-column line check.",
+      "createdAt": "2026-12-02T11:52:16Z",
+      "updatedAt": "2026-12-02T21:19:45Z",
+      "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
+      "baseRefName": "main",
+      "baseRefOid": "647da0cf2530a95098cbc11935e111e1ff7fe40f",
+      "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
+      "headRefName": "provider-stale-record-note",
+      "headRefOid": "26758d59b14c18fba0c7cd1be2a04e1d3cf2b376",
+      "closedAt": "2026-12-02T21:19:42Z",
+      "mergedAt": "2026-12-02T21:19:42Z",
+      "mergedBy": "sheurich",
+      "mergeCommit": {
+        "oid": "b1bdd865766704dc3d323ea423bd65f1dd552a3b"
+      },
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABbpz2BA",
+          "commit": {
+            "abbreviatedOid": "26758d5"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nThere are no active review issues for the DNS account-record cleanup guidance changes.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nClarifies persistent DNS record cleanup guidance in the ACME draft without changing protocol requirements.\n\n**Changes:**\n- Extends auditing guidance to remove records for unused ACME accounts.\n- Advises DNS providers to remove superseded account records unless the domain owner requests retaining both.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| `draft-ietf-acme-dns-persist.md` | Updates auditing and DNS provider guidance for account-record cleanup. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T12:30:42Z",
+          "updatedAt": "2026-12-02T12:30:42Z",
+          "comments": []
+        }
+      ]
     }
   ]
 }
