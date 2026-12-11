@@ -5,10 +5,10 @@
 Automated Certificate Management Environment                  S. Heurich
 Internet-Draft                                                    Fastly
 Intended status: Standards Track                            H. Birge-Lee
-Expires: 5 June 2027                               Crosslayer Labs, Inc.
+Expires: 14 June 2027                              Crosslayer Labs, Inc.
                                                             M. Slaughter
                                                    Amazon Trust Services
-                                                         2 December 2026
+                                                        11 December 2026
 
 
    Automated Certificate Management Environment (ACME) Challenge for
@@ -58,7 +58,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 5 June 2027.
+   This Internet-Draft will expire on 14 June 2027.
 
 Copyright Notice
 
@@ -2030,12 +2030,13 @@ Table of Contents
    Section 4.1 and Section 4.2 and the DNSSEC failure handling in
    Section 9.9.1.  For example, a policy can require every corroborating
    perspective to observe the same accountdigest value, and any required
-   policy=wildcard parameter, that the primary perspective relied on.  A
-   policy can also limit the authorization's expires value to the
-   earliest persistUntil timestamp present among the selected qualifying
-   records at the primary perspective and each corroborating perspective
-   that the policy counts (ignoring selected records that omit
-   persistUntil).
+   policy=wildcard parameter, that the primary perspective relied on.
+   Limiting the Validation Data Reuse Period (for example, to a few
+   hours) also bounds exposure when perspectives observe different
+   persistUntil values.  This approach avoids comparing persistUntil
+   timestamps across perspectives, where a single stale or manipulated
+   perspective could otherwise shorten authorization lifetimes across a
+   quorum.
 
 9.10.  Validation Data Reuse
 
