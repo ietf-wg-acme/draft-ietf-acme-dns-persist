@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-03T22:50:08.531863+00:00",
+  "timestamp": "2026-12-13T10:48:21.987190+00:00",
   "repo": "ietf-wg-acme/draft-ietf-acme-dns-persist",
   "labels": [
     {
@@ -7951,6 +7951,48 @@
           "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nThere are no active review issues for the DNS account-record cleanup guidance changes.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nClarifies persistent DNS record cleanup guidance in the ACME draft without changing protocol requirements.\n\n**Changes:**\n- Extends auditing guidance to remove records for unused ACME accounts.\n- Advises DNS providers to remove superseded account records unless the domain owner requests retaining both.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| `draft-ietf-acme-dns-persist.md` | Updates auditing and DNS provider guidance for account-record cleanup. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
           "createdAt": "2026-12-02T12:30:42Z",
           "updatedAt": "2026-12-02T12:30:42Z",
+          "comments": []
+        }
+      ]
+    },
+    {
+      "number": 97,
+      "id": "PR_kwDOO4VY2c8AAAABV2Umpw",
+      "title": "docs: replace earliest-persistUntil MPIC example with short reuse period note",
+      "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/pull/97",
+      "state": "MERGED",
+      "author": "sheurich",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Updates the informative MPIC note in Section 9.9.2 (`Multi-Perspective Validation`) for the next revision (`-05`, queued after WGLC).\n\n### Why\n\nTaking the earliest `persistUntil` timestamp across all corroborating network perspectives lets a single stale or manipulated perspective shorten authorization lifetimes across an entire MPIC quorum. Aligning with the CA/Browser Forum ballot direction (an 8-hour validation data reuse period with point-in-time `persistUntil` evaluation per perspective), limiting the Validation Data Reuse Period bounds exposure when perspectives observe different `persistUntil` values without cross-perspective timestamp comparison.\n\n### What changed\n\n- Section 9.9.2 (`{#multi-perspective-validation}`): Replaces the earliest-`persistUntil` clamping example with two sentences explaining that limiting the Validation Data Reuse Period bounds exposure when perspectives observe different `persistUntil` values and avoids cross-perspective timestamp comparison.\n- Informative only; no BCP 14 keyword or normative behavior changes.\n\n### Verification\n\n- `make lint` and `make` pass (`kramdown-rfc`, `xml2rfc-txt`, `xml2rfc-html`).\n- `python3 scripts/check-decision-anchors.py` passes (all 28 decision rows / 77 anchors verified).\n",
+      "createdAt": "2026-12-10T19:07:53Z",
+      "updatedAt": "2026-12-11T14:43:05Z",
+      "baseRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
+      "baseRefName": "main",
+      "baseRefOid": "b1bdd865766704dc3d323ea423bd65f1dd552a3b",
+      "headRepository": "ietf-wg-acme/draft-ietf-acme-dns-persist",
+      "headRefName": "mpic-short-reuse-note",
+      "headRefOid": "24e03d95955ecd61294c6bab8cf0b5ed92fc44f3",
+      "closedAt": "2026-12-11T14:43:03Z",
+      "mergedAt": "2026-12-11T14:43:02Z",
+      "mergedBy": "sheurich",
+      "mergeCommit": {
+        "oid": "f9906712105998d3a674963de573c88b4f2042fd"
+      },
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOO4VY2c8AAAABdrPWBw",
+          "commit": {
+            "abbreviatedOid": "24e03d9"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nNo actionable issues were found in the reviewed changes.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nUpdates the draft\u2019s informative multi-perspective validation guidance without changing normative requirements.\n\n**Changes:**\n- Replaces earliest-`persistUntil` clamping guidance with a short validation-data reuse period.\n- Explains how this bounds exposure without comparing timestamps across perspectives.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| `draft-ietf-acme-dns-persist.md` | Revises the informative MPIC note to describe reuse-period limits instead of cross-perspective timestamp clamping. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-10T19:09:25Z",
+          "updatedAt": "2026-12-10T19:09:25Z",
           "comments": []
         }
       ]
