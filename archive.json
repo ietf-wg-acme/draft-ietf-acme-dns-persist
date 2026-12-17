@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-13T10:48:21.987190+00:00",
+  "timestamp": "2026-12-17T03:54:38.465446+00:00",
   "repo": "ietf-wg-acme/draft-ietf-acme-dns-persist",
   "labels": [
     {
@@ -2296,6 +2296,22 @@
           "updatedAt": "2026-11-03T23:26:57Z"
         }
       ]
+    },
+    {
+      "number": 98,
+      "id": "I_kwDOO4VY2c8AAAABpPaDcA",
+      "title": "\"A-label\" term is confused with \"LDH label\"",
+      "url": "https://github.com/ietf-wg-acme/draft-ietf-acme-dns-persist/issues/98",
+      "state": "OPEN",
+      "author": "CBonnell",
+      "authorAssociation": "NONE",
+      "assignees": [],
+      "labels": [],
+      "body": "For reference, [RFC 5890 section 2.3.2.1](https://www.rfc-editor.org/info/rfc5890/#section-2.3.2.1) defines A-label as:\n\n```\nAn \"A-label\" is the ASCII-Compatible Encoding (ACE, see\n      [Section 2.3.2.5](https://www.rfc-editor.org/info/rfc5890/#section-2.3.2.5)) form of an IDNA-valid string.  It must be a\n      complete label: IDNA is defined for labels, not for parts of them\n      and not for complete domain names.  This means, by definition,\n      that every A-label will begin with the IDNA ACE prefix, \"xn--\"\n      (see [Section 2.3.2.5](https://www.rfc-editor.org/info/rfc5890/#section-2.3.2.5)), followed by a string that is a valid output\n      of the Punycode algorithm [[RFC3492](https://www.rfc-editor.org/info/rfc3492/)] and hence a maximum of 59\n      ASCII characters in length.\n```\n\nThere's several places in -04 where the term \"A-label\" is used where \"LDH label\" would be more appropriate, such as this passage in section 3.2:\n\n```\nThe directory issuerDomainNames array MUST use the same normalization and length rules as the challenge object's issuerDomainNames array ([Section 3.1](https://www.ietf.org/archive/id/draft-ietf-acme-dns-persist-04.html#challenge-object)): each entry MUST be a lowercase A-label domain name with no trailing dot and MUST NOT exceed 253 octets. The array MUST NOT be empty and MUST NOT contain more than 10 entries.\n```\n\nGiven the above definition, a plain read would indicate that all labels of the `issuer-domain-name` need to be valid A-labels, which I don't think is intended here. Switching to \"LDH label\" is likely the most appropriate fix here.\n\n\n",
+      "createdAt": "2026-12-16T20:44:29Z",
+      "updatedAt": "2026-12-16T20:44:29Z",
+      "closedAt": null,
+      "comments": []
     }
   ],
   "pulls": [
